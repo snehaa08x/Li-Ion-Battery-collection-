@@ -549,14 +549,6 @@ requires no external pip dependencies.
 | 👤 Citizen | `citizen@liiontrack.in` |
 | ♻️ Authorised Recycler | `recycler@liiontrack.in` |
 
-**Demo Password:** `demo123`
-
-> [!WARNING]
-> These accounts are intended for local academic
-> demonstrations using sample data. Replace shared
-> credentials and configure a private authentication
-> secret before public deployment.
-
 ---
 
 # 👩‍💻 Team Members
