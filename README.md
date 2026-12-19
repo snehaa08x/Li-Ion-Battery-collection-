@@ -1,4 +1,4 @@
-# Li-Battery-Collection-Track
+# Li-Ion-Battery-Collection-Track
 
 **Lithium-Ion Battery Collection & Recycling Tracking System**
 
