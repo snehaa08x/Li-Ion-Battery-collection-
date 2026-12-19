@@ -84,3 +84,4 @@ The browser sends requests to the Python REST API. The backend checks authentica
 | Sneha Chakure | GIS and citizen portal | Interactive map layers, nearest-centre search using the Haversine formula, and the pickup request form. |
 | Krishna Machundre | Backend and database | SQLite schema, REST endpoints, authentication, and checks on batch status changes. |
 | Suyog Pawar | Collection and recycling workflow | Shipment tracking, recycler forms, and testing the six-stage workflow. |
+
