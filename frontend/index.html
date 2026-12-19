@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lithium-Ion Battery Collection & Recycling Tracking System</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo" aria-hidden="true">
+        <svg viewBox="0 0 48 48" width="40" height="40" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="ecoGrad" x1="4" y1="4" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#059669" />
+              <stop offset="55%" stop-color="#10b981" />
+              <stop offset="100%" stop-color="#0284c7" />
+            </linearGradient>
+          </defs>
+          <rect x="2" y="2" width="44" height="44" rx="12" fill="url(#ecoGrad)" />
+          <!-- Recycling Arcs -->
+          <path d="M13 20C14.8 14.2 20.6 10.6 26.8 11.4C29.4 11.7 31.7 12.9 33.4 14.6" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" opacity="0.9"/>
+          <path d="M33.8 11.2L34.3 15.3L30.2 15.1" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+          <path d="M35 28C33.2 33.8 27.4 37.4 21.2 36.6C18.6 36.3 16.3 35.1 14.6 33.4" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" opacity="0.9"/>
+          <path d="M14.2 36.8L13.7 32.7L17.8 32.9" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+          <!-- Battery Cell + Bolt -->
+          <rect x="19" y="17" width="10" height="15" rx="2.2" fill="rgba(255,255,255,0.22)" stroke="#ffffff" stroke-width="1.8"/>
+          <rect x="22" y="14.5" width="4" height="2.5" rx="0.8" fill="#ffffff"/>
+          <path d="M25.2 20L21.8 25H24.4L23.2 29L26.6 24H24L25.2 20Z" fill="#fde047"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">Li-Ion Track</div>
+        <div class="brand-sub">Collection, GIS &amp; Recycling Lifecycle System</div>
+      </div>
+    </div>
+
+    <nav class="nav-tabs" id="navTabs">
+      <button class="tab-btn active" data-tab="overview">Overview &amp; Trace</button>
+      <button class="tab-btn" data-tab="monitor">Live Monitor</button>
+      <button class="tab-btn" data-tab="gis">GIS Map</button>
+      <button class="tab-btn" data-tab="citizen" data-roles="citizen,admin">Citizen Portal</button>
+      <button class="tab-btn" data-tab="staff" data-roles="staff,admin">Collection Staff</button>
+      <button class="tab-btn" data-tab="recycler" data-roles="recycler,admin">Recycler View</button>
+      <button class="tab-btn" data-tab="admin" data-roles="admin">Admin &amp; Reports</button>
+    </nav>
+
+    <div class="topbar-right">
+      <span class="live-pill" id="liveStreamBadge" title="Real-time Server-Sent Events Stream"><span class="live-dot"></span> LIVE</span>
+      <div class="auth-bar" id="authBar">
+        <button class="btn btn-primary btn-sm" id="openAuthBtn">Sign In / Demo</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- OVERVIEW & TRACEABILITY -->
+    <section class="tab-panel active" id="tab-overview">
+      <div class="kpi-grid" id="kpiGrid"></div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Collection-to-Recycling Workflow</h2>
+            <p class="muted">Auditable 6-stage lifecycle of every battery batch</p>
+          </div>
+          <div class="search-inline">
+            <input type="text" id="traceSearchInput" placeholder="Enter Batch Code (e.g. BAT-2026-001)" />
+            <button class="btn btn-primary" id="traceSearchBtn">Trace Batch</button>
+          </div>
+        </div>
+        <div class="workflow-strip" id="workflowStrip"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h3>Active &amp; Recent Batches</h3>
+            <select id="batchStatusFilter">
+              <option value="">All Statuses</option>
+              <option>COLLECTED</option>
+              <option>RECORDED</option>
+              <option>SORTED</option>
+              <option>TRANSPORTED</option>
+              <option>RECEIVED</option>
+              <option>RECYCLED</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Batch</th>
+                  <th>Type</th>
+                  <th>Qty / Wt</th>
+                  <th>Origin</th>
+                  <th>Status</th>
+                  <th>Trace</th>
+                </tr>
+              </thead>
+              <tbody id="overviewBatchesBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card" id="traceDetailCard">
+          <div class="card-header">
+            <h3>Batch Traceability &amp; Audit History</h3>
+            <span class="badge badge-sky" id="traceBadge">Select a batch</span>
+          </div>
+          <div id="traceDetailBody" class="muted">
+            Click "Trace" on any batch or search by Batch Code above to view its origin, shipment route, QR trace ID, recycling certificate, and timestamped audit log.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LIVE REAL-DATA MONITORING -->
+    <section class="tab-panel" id="tab-monitor">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Real-Time Telemetry &amp; Operations Monitor</h2>
+            <p class="muted" id="monitorSyncMeta">Streaming live database &amp; sensor state via SSE (/api/stream)</p>
+          </div>
+          <div class="search-inline">
+            <a class="btn btn-outline btn-sm" href="/api/reports/csv?type=telemetry" download>⬇ Telemetry CSV</a>
+            <button class="btn btn-primary btn-sm" id="refreshMonitorBtn">↻ Sync Now</button>
+          </div>
+        </div>
+        <div class="kpi-grid" id="monitorKpiGrid"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>Live Hub &amp; Smart Bin Telemetry</h3>
+          <span class="muted small">Actual storage load, thermal (°C), humidity &amp; gas (ppm) per facility</span>
+        </div>
+        <div class="hub-telemetry-grid" id="hubTelemetryGrid"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h3>Push Real Telemetry / Sensor Reading</h3>
+            <span class="badge badge-sky">POST /api/telemetry</span>
+          </div>
+          <form id="telemetryForm" class="form-grid">
+            <div class="form-group span-2">
+              <label>Target Collection Hub / Recycler</label>
+              <select name="point_id" id="telemetryPointSelect" required></select>
+            </div>
+            <div class="form-group">
+              <label>Current Load (kg)</label>
+              <input type="number" step="0.1" min="0" name="load_kg" id="telemetryLoadInput" placeholder="Leave blank to keep current" />
+            </div>
+            <div class="form-group">
+              <label>Temperature (°C)</label>
+              <input type="number" step="0.1" name="temperature_c" value="31.5" required />
+            </div>
+            <div class="form-group">
+              <label>Humidity (%)</label>
+              <input type="number" step="0.1" name="humidity_pct" value="44.0" required />
+            </div>
+            <div class="form-group">
+              <label>Gas / Off-Gas (ppm)</label>
+              <input type="number" name="gas_ppm" value="140" required />
+            </div>
+            <div class="form-group span-2">
+              <label>Source / Sensor Node ID</label>
+              <input type="text" name="source_tag" value="SmartBin-Scale-01" required />
+            </div>
+            <div class="span-2">
+              <button type="submit" class="btn btn-primary full-width">Ingest Live Reading</button>
+            </div>
+          </form>
+          <div class="api-hint mt-1">
+            <div class="muted small">External IoT / Python script endpoint:</div>
+            <code>POST http://127.0.0.1:8000/api/telemetry</code>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Live Alerts &amp; Real-Time Event Feed</h3>
+          </div>
+          <div id="liveAlertsBox" class="alerts-list mb-1"></div>
+          <div id="liveActivityFeed" class="activity-feed"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>Recent Sensor &amp; Telemetry Readings</h3>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Facility</th>
+                <th>Load (kg)</th>
+                <th>Temp (°C)</th>
+                <th>Humidity</th>
+                <th>Gas (ppm)</th>
+                <th>Safety</th>
+                <th>Source</th>
+              </tr>
+            </thead>
+            <tbody id="telemetryLogBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- GIS MODULE -->
+    <section class="tab-panel" id="tab-gis">
+      <div class="gis-layout">
+        <aside class="card gis-sidebar">
+          <h3>GIS Layers &amp; Finder</h3>
+          <div class="layer-toggles">
+            <label><input type="checkbox" class="gis-layer" value="centres" checked /> <span class="dot dot-green"></span> Collection Centres</label>
+            <label><input type="checkbox" class="gis-layer" value="recyclers" checked /> <span class="dot dot-sky"></span> Authorized Recyclers</label>
+            <label><input type="checkbox" class="gis-layer" value="requests" checked /> <span class="dot dot-amber"></span> Pickup Requests</label>
+            <label><input type="checkbox" class="gis-layer" value="batches" checked /> <span class="dot dot-purple"></span> Battery Batches</label>
+            <label><input type="checkbox" class="gis-layer" value="routes" checked /> <span class="dot dot-line"></span> Transport Routes</label>
+            <label><input type="checkbox" class="gis-layer" value="coverage" /> <span class="dot dot-ring"></span> Service Coverage Areas</label>
+          </div>
+
+          <hr class="sep" />
+          <div class="form-group">
+            <label>Filter Availability</label>
+            <select id="gisStatusFilter">
+              <option value="">All Statuses</option>
+              <option value="active">Active (Available)</option>
+              <option value="full">Full Capacity</option>
+              <option value="maintenance">Maintenance</option>
+            </select>
+          </div>
+
+          <div class="gis-actions">
+            <button class="btn btn-primary full-width" id="locateMeBtn">📍 Find Nearest Collection Point</button>
+            <button class="btn btn-outline full-width" id="planRouteBtn">🚚 Plan Optimal Pickup Route</button>
+          </div>
+          <div id="routePlanInfo" class="route-plan-info hidden"></div>
+          <p class="muted small mt-1">Or click anywhere on the map to measure distance from a custom pin.</p>
+          <div id="nearestList" class="nearest-list"></div>
+        </aside>
+
+        <div class="card map-card">
+          <div id="gisMap" class="map-box"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CITIZEN PORTAL -->
+    <section class="tab-panel" id="tab-citizen">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h3>Submit Battery Collection Request</h3>
+            <button class="btn btn-outline btn-sm" id="jumpToGisBtn">Find on Map</button>
+          </div>
+          <form id="citizenRequestForm" class="form-grid">
+            <div class="form-group span-2">
+              <label>Collection Centre</label>
+              <select name="point_id" id="reqPointSelect" required></select>
+            </div>
+            <div class="form-group">
+              <label>Battery Type</label>
+              <select name="battery_type" required>
+                <option value="Phone">Phone</option>
+                <option value="Laptop">Laptop</option>
+                <option value="Power Bank">Power Bank</option>
+                <option value="EV">EV Battery / Pack</option>
+                <option value="Other">Other Li-Ion</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Source Device</label>
+              <input type="text" name="source" placeholder="e.g. Smartphone, E-Scooter" required />
+            </div>
+            <div class="form-group">
+              <label>Condition</label>
+              <select name="condition" required>
+                <option value="Depleted">Depleted</option>
+                <option value="Intact">Intact</option>
+                <option value="Swollen">Swollen (Hazard)</option>
+                <option value="Damaged">Damaged (Hazard)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Quantity (units)</label>
+              <input type="number" name="quantity" min="1" value="1" required />
+            </div>
+            <div class="form-group">
+              <label>Est. Weight (kg)</label>
+              <input type="number" name="weight_kg" step="0.1" min="0.1" value="0.4" required />
+            </div>
+            <div class="form-group span-2">
+              <label>Notes / Handling Instructions</label>
+              <input type="text" name="notes" placeholder="Optional safety or pickup notes" />
+            </div>
+            <div class="span-2">
+              <button type="submit" class="btn btn-primary full-width">Submit Collection Request</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>My Collection Requests</h3>
+            <span class="badge badge-green" id="citizenReqCount">0</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Centre</th>
+                  <th>Battery</th>
+                  <th>Qty</th>
+                  <th>Status</th>
+                  <th>Batch / Track</th>
+                </tr>
+              </thead>
+              <tbody id="citizenRequestsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- COLLECTION STAFF -->
+    <section class="tab-panel" id="tab-staff">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h3>Citizen Pickup Requests Queue</h3>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Citizen</th>
+                  <th>Centre</th>
+                  <th>Item &amp; Condition</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="staffRequestsBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Receive &amp; Log New Battery Batch</h3>
+          </div>
+          <form id="createBatchForm" class="form-grid">
+            <div class="form-group span-2">
+              <label>Link Approved / Pending Request (auto-fills details)</label>
+              <select name="request_id" id="linkRequestSelect">
+                <option value="">-- Direct Walk-in / Aggregate Batch --</option>
+              </select>
+            </div>
+            <div class="form-group span-2">
+              <label>Collection Centre</label>
+              <select name="point_id" id="batchPointSelect" required></select>
+            </div>
+            <div class="form-group">
+              <label>Battery Type</label>
+              <input type="text" name="battery_type" id="batchTypeInput" placeholder="e.g. Laptop &amp; Phone" required />
+            </div>
+            <div class="form-group">
+              <label>Condition Summary</label>
+              <input type="text" name="condition_summary" id="batchCondInput" placeholder="e.g. 2 Swollen, 10 Depleted" required />
+            </div>
+            <div class="form-group">
+              <label>Total Quantity</label>
+              <input type="number" name="total_quantity" id="batchQtyInput" min="1" value="10" required />
+            </div>
+            <div class="form-group">
+              <label>Total Weight (kg)</label>
+              <input type="number" name="total_weight_kg" id="batchWtInput" step="0.1" min="0.1" value="5.0" required />
+            </div>
+            <div class="span-2">
+              <button type="submit" class="btn btn-primary full-width">Create &amp; Record Batch</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div class="card mt-1">
+        <div class="card-header">
+          <h3>Batch Sorting &amp; Recycler Dispatch</h3>
+          <p class="muted">Advance batches from RECORDED → SORTED → TRANSPORTED</p>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Origin</th>
+                <th>Details</th>
+                <th>Status</th>
+                <th>Workflow Action</th>
+              </tr>
+            </thead>
+            <tbody id="staffBatchesBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- RECYCLER VIEW -->
+    <section class="tab-panel" id="tab-recycler">
+      <div class="card">
+        <div class="card-header">
+          <h3>Assigned Shipments &amp; Recycling Processing</h3>
+          <p class="muted">Confirm receipt (TRANSPORTED → RECEIVED) and log recovery outcomes (RECEIVED → RECYCLED)</p>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Batch Code</th>
+                <th>Origin</th>
+                <th>Recycler</th>
+                <th>Payload</th>
+                <th>Status</th>
+                <th>Processing Action</th>
+              </tr>
+            </thead>
+            <tbody id="recyclerBatchesBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ADMIN & REPORTS -->
+    <section class="tab-panel" id="tab-admin">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h3>Operational Alerts &amp; Pending Flags</h3>
+          </div>
+          <div id="adminAlertsBox" class="alerts-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Export Operational &amp; Recycling Reports</h3>
+          </div>
+          <p class="muted">Download structured CSV datasets or generate a printable PDF summary report.</p>
+          <div class="report-actions">
+            <a class="btn btn-primary" href="/api/reports/csv?type=batches" download>⬇ Batches CSV</a>
+            <a class="btn btn-outline" href="/api/reports/csv?type=requests" download>⬇ Requests CSV</a>
+            <a class="btn btn-outline" href="/api/reports/csv?type=recycling" download>⬇ Recycling CSV</a>
+            <button class="btn btn-amber" id="printReportBtn">🖨 Print / Save PDF</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2 mt-1">
+        <div class="card">
+          <div class="card-header"><h3>Collection Volume by Battery Type</h3></div>
+          <div id="chartByType" class="bar-chart"></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><h3>Area-Wise Demand &amp; Hub Capacity</h3></div>
+          <div id="chartByPoint" class="bar-chart"></div>
+        </div>
+      </div>
+
+      <div class="card mt-1">
+        <div class="card-header">
+          <h3>Manage Collection Centres &amp; Authorized Recyclers</h3>
+          <span class="muted small">Update operational status or locate on GIS map</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Facility</th>
+                <th>Type</th>
+                <th>Load / Capacity</th>
+                <th>Status</th>
+                <th>Map</th>
+              </tr>
+            </thead>
+            <tbody id="adminPointsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card mt-1">
+        <div class="card-header">
+          <h3>Recycling Outcomes &amp; Recovery Certificates</h3>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Certificate</th>
+                <th>Batch</th>
+                <th>Recycler</th>
+                <th>Method</th>
+                <th>Recovered</th>
+                <th>Outcome</th>
+              </tr>
+            </thead>
+            <tbody id="adminRecyclingBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid-2 mt-1">
+        <div class="card">
+          <div class="card-header">
+            <h3>Add Collection Centre / Authorized Recycler</h3>
+            <button type="button" class="btn btn-outline btn-sm" id="pickOnMapBtn">📍 Pick Coords on Map</button>
+          </div>
+          <form id="addPointForm" class="form-grid">
+            <div class="form-group">
+              <label>Facility Name</label>
+              <input type="text" name="name" required placeholder="e.g. Baner Eco Hub" />
+            </div>
+            <div class="form-group">
+              <label>Facility Type</label>
+              <select name="point_type">
+                <option value="collection_centre">Collection Centre</option>
+                <option value="authorized_recycler">Authorized Recycler</option>
+              </select>
+            </div>
+            <div class="form-group span-2">
+              <label>Address</label>
+              <input type="text" name="address" required placeholder="Street, Area, City" />
+            </div>
+            <div class="form-group">
+              <label>Latitude</label>
+              <input type="number" step="0.0001" name="latitude" id="newPointLat" value="18.5590" required />
+            </div>
+            <div class="form-group">
+              <label>Longitude</label>
+              <input type="number" step="0.0001" name="longitude" id="newPointLng" value="73.7868" required />
+            </div>
+            <div class="form-group">
+              <label>Capacity (kg)</label>
+              <input type="number" name="capacity_kg" value="500" required />
+            </div>
+            <div class="form-group">
+              <label>Coverage Radius (km)</label>
+              <input type="number" step="0.5" name="coverage_radius_km" value="5" required />
+            </div>
+            <div class="span-2">
+              <button type="submit" class="btn btn-primary full-width">Register Location</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h3>User &amp; Role Management</h3></div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Name</th><th>Email</th><th>Role</th><th>Change</th></tr>
+              </thead>
+              <tbody id="adminUsersBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    Lithium-Ion Battery Collection &amp; Recycling Tracking System • Anjali Bandare, Sneha Chakure, Krishna Machundre, Suyog Pawar (Dept. of IT)
+  </footer>
+
+  <!-- AUTH MODAL -->
+  <div class="modal hidden" id="authModal">
+    <div class="modal-card">
+      <div class="card-header">
+        <h3 id="authModalTitle">Sign In</h3>
+        <button class="btn-icon" id="closeAuthBtn">✕</button>
+      </div>
+
+      <div class="demo-box">
+        <div class="muted small mb-1">Quick 1-Click Role Demo (password: <code>demo123</code>)</div>
+        <div class="demo-grid">
+          <button class="btn btn-sm btn-outline demo-login" data-email="citizen@liiontrack.in">Citizen</button>
+          <button class="btn btn-sm btn-outline demo-login" data-email="staff@liiontrack.in">Staff</button>
+          <button class="btn btn-sm btn-outline demo-login" data-email="recycler@liiontrack.in">Recycler</button>
+          <button class="btn btn-sm btn-outline demo-login" data-email="admin@liiontrack.in">Admin</button>
+        </div>
+      </div>
+
+      <form id="loginForm" class="form-grid mt-1">
+        <div class="form-group span-2">
+          <label>Email</label>
+          <input type="email" name="email" required placeholder="you@example.com" />
+        </div>
+        <div class="form-group span-2">
+          <label>Password</label>
+          <input type="password" name="password" required placeholder="••••••••" />
+        </div>
+        <div class="span-2">
+          <button type="submit" class="btn btn-primary full-width">Login</button>
+        </div>
+      </form>
+
+      <form id="registerForm" class="form-grid mt-1 hidden">
+        <div class="form-group span-2">
+          <label>Full Name</label>
+          <input type="text" name="name" required placeholder="Your Name" />
+        </div>
+        <div class="form-group span-2">
+          <label>Email</label>
+          <input type="email" name="email" required placeholder="you@example.com" />
+        </div>
+        <div class="form-group span-2">
+          <label>Password (min 4 chars)</label>
+          <input type="password" name="password" minlength="4" required />
+        </div>
+        <div class="span-2">
+          <button type="submit" class="btn btn-primary full-width">Create Citizen Account</button>
+        </div>
+      </form>
+
+      <div class="auth-switch mt-1">
+        <button class="link-btn" id="toggleAuthMode">New citizen? Create an account</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- WORKFLOW ACTION MODAL -->
+  <div class="modal hidden" id="actionModal">
+    <div class="modal-card">
+      <div class="card-header">
+        <h3 id="actionModalTitle">Update Batch</h3>
+        <button class="btn-icon" id="closeActionBtn">✕</button>
+      </div>
+      <form id="actionModalForm" class="form-grid"></form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="app.js"></script>
+</body>
+</html>
