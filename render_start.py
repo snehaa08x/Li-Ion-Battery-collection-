@@ -93,7 +93,7 @@ for filename in ("index.html", "styles.css", "app.js"):
         </div>
       </div>
     </div>
-  </div>
+  </div
   """ + content[end:]
     if filename == "styles.css":
         content += """
@@ -103,7 +103,7 @@ for filename in ("index.html", "styles.css", "app.js"):
 #authModal .modal-card {max-height:90vh;overflow-y:auto}
 """
     if filename == "app.js":
-        content = content.replace('Sign In / Demo', 'Try Demo')
+        content = content.replace('Sign In / Demo')
         start = content.index('function initAuthEvents()')
         end = content.index('function setSession(', start)
         content = content[:start] + """
