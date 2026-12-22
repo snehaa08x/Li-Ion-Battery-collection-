@@ -45,7 +45,7 @@ https://github.com/user-attachments/assets/ef30151f-779b-41dd-95cd-951fffa1db05
 
 <div align="center">
 
-[![Live Demo](https://img.shields.io/badge/🚀_LIVE_DEMO-00C853?style=for-the-badge)]((https://liion-track-snehaa08x.onrender.com/))
+[![Live Demo](https://img.shields.io/badge/🚀_LIVE_DEMO-00C853?style=for-the-badge)](https://liion-track-snehaa08x.onrender.com/)
 
 </div>
 
