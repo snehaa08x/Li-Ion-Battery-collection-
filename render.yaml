@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: liion-track-snehaa08x
+    runtime: python
+    plan: free
+    buildCommand: python -m compileall -q backend
+    startCommand: python -u render_start.py
+    healthCheckPath: /api/health
+    envVars:
+      - key: LIION_SECRET_KEY
+        generateValue: true
+      - key: DEMO_PASSWORD
+        sync: false
